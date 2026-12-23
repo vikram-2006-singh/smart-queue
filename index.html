@@ -18,8 +18,19 @@ form{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
 .bar{height:3px;background:var(--antique)}.bar i{display:block;height:100%;background:var(--gold);transition:width .8s}
 .tv{min-height:100vh;background:var(--dark);color:var(--ivory);display:flex;flex-direction:column;justify-content:center;font-size:3vw}.tv .big{color:var(--ivory);font-size:36vw}
 .fade{animation:f .8s}@keyframes f{from{opacity:0}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.login{min-height:100vh;min-height:100dvh;max-width:none;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(var(--forest) 55%,var(--ivory) 55%);text-align:center}
+.brand{color:var(--ivory);margin-bottom:12px}.logo{font:600 48px/1.1 'Cormorant Garamond',serif;margin:0;padding-bottom:8px;border-bottom:1px solid var(--gold)}
+.card{width:100%;max-width:380px;background:#fff;border:1px solid var(--antique);border-top:3px solid var(--gold);padding:28px 22px;box-shadow:0 8px 24px #102b2522}
+.card form{flex-direction:column}.card a{color:var(--forest)}
+button,input{min-height:48px;font-size:16px}input[type=checkbox]{min-height:0;width:20px;height:20px;vertical-align:middle}
+@media(max-width:640px){main{padding:16px}header{padding:12px 16px;gap:12px}
+form input:not([type=checkbox]),form button,#find,#next,#pause{width:100%}#pause{margin-top:8px}
+.stats div{flex:1 1 33%;padding:8px;font-size:12px}
+#list tr,#past tr{display:block;background:#fff;border:1px solid var(--antique);margin:10px 0;padding:8px}
+#list tr:first-child{display:none}#list td,#past td{display:inline-block;border:0;padding:4px 8px}#list td:last-child{display:flex;flex-wrap:wrap;gap:8px}}
 </style><link rel="manifest" href="manifest.webmanifest">
-</head><body><div id="app"></div>
+<meta name="theme-color" content="#183B32"></head><body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
@@ -69,7 +80,7 @@ function tv(){
 }
 async function staff(){
   const{data:{session}}=await db.auth.getSession();
-  if(!session){app.innerHTML='<main><h1>Staff sign in</h1><form id="in"><input name="e" type="email" placeholder="Email" required><input name="p" type="password" placeholder="Password" required><button class="go">Sign in</button></form></main>';
+  if(!session){app.innerHTML='<main class="login"><div class="brand"><p class="logo">Smart Queue</p><p>Your time matters. Your care comes first.</p></div><div class="card"><h1>Staff sign in</h1><form id="in"><input name="e" type="email" placeholder="Email" required><input name="p" type="password" placeholder="Password" required><button class="go">Sign in</button></form><p><a href="#display">Open waiting room display</a></p></div></main>';
     $('in').onsubmit=async e=>{e.preventDefault();const{error}=await db.auth.signInWithPassword({email:e.target.e.value,password:e.target.p.value});error?alert(error.message):staff()};return}
   app.innerHTML=`<header><h2 style="margin:0">Smart Queue</h2><a href="#display" target="_blank">Waiting room display</a><button id="out">Sign out</button></header>
   <main><div id="stats" class="stats"></div><button class="go" id="next">Mark as attended / Next patient</button> <button id="pause"></button>
