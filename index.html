@@ -18,7 +18,8 @@ form{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
 .bar{height:3px;background:var(--antique)}.bar i{display:block;height:100%;background:var(--gold);transition:width .8s}
 .tv{min-height:100vh;background:var(--dark);color:var(--ivory);display:flex;flex-direction:column;justify-content:center;font-size:3vw}.tv .big{color:var(--ivory);font-size:36vw}
 .fade{animation:f .8s}@keyframes f{from{opacity:0}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style></head><body><div id="app"></div>
+</style><link rel="manifest" href="manifest.webmanifest">
+</head><body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
@@ -45,23 +46,17 @@ function join(){
 function patient(t){
   app.innerHTML='<main class="c" id="v">Loading your place…</main>';
   navigator.serviceWorker?.register('sw.js');
-  const key=db.functions.invoke('push').then(r=>r.data.publicKey);
+  let last;
   every(5000,async()=>{
     const q=await rpc('track',{t});if(!q){$('v').textContent='This link is not valid. Ask reception for a new one.';return}
     const a=q.ahead,st=q.old?'This queue has closed':q.status==='current'?'It is your turn. Please proceed to the consultation room.':q.status!=='waiting'?{completed:'Your visit is complete',skipped:'You were skipped. Please see reception.',cancelled:'Your registration was cancelled'}[q.status]:q.paused?'The queue is paused':a<=1?'You are next':a<=q.t2?'Please get ready':a<=q.t1?'Your turn is approaching':'Waiting';
     const live=!q.old&&['waiting','current'].includes(q.status);
     $('v').innerHTML=`<h2>${esc(q.clinic)}</h2><p>${esc(q.name)}, your queue number</p><div class="big">${no(q.token)}</div>
     <h2>${st}</h2>${live?`<p>Now serving ${no(q.current)}<br>Patients ahead: ${a}</p><div class="bar"><i style="width:${100/(a+1)}%"></i></div>`:''}
-    <p><button id="al">Send alerts to my phone</button></p><p>Updated ${new Date().toLocaleTimeString()}<br>Clinic: <a href="tel:${esc(q.phone)}">${esc(q.phone)}</a></p><p id="err"></p>`;
-    const b=$('al');b.hidden=!live||!('PushManager'in window);
-    if(localStorage.getItem('push-'+t)&&Notification.permission==='granted'){b.textContent='Phone alerts are on';b.disabled=true}
-    b.onclick=async()=>{try{
-      if(await Notification.requestPermission()!=='granted')return alert('Notifications are blocked. Allow them in your browser settings.');
-      const reg=await navigator.serviceWorker.ready;
-      const s=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:await key});
-      await rpc('subscribe_push',{t,s:s.toJSON()});localStorage.setItem('push-'+t,'1');b.textContent='Phone alerts are on';b.disabled=true;
-    }catch(x){alert('Could not turn on alerts: '+x.message)}};
-    if(live&&!('PushManager'in window))b.insertAdjacentHTML('afterend','On iPhone, add this page to your Home Screen and open it from there to get alerts.');
+    <p><button id="al">Alert me while this page is open</button></p><p>Updated ${new Date().toLocaleTimeString()}<br>Clinic: <a href="tel:${esc(q.phone)}">${esc(q.phone)}</a></p><p id="err"></p>`;
+    $('al').hidden=!('Notification'in window)||Notification.permission==='granted';
+    $('al').onclick=()=>Notification.requestPermission();
+    last=st;
   });
 }
 function tv(){
@@ -120,8 +115,32 @@ async function staff(){
   every(15000,load);
 }
 const h=location.hash.slice(1);
-const privacy=()=>app.innerHTML='<main><h1>Privacy notice</h1><p>This clinic collects your name and mobile number, and any email, age or appointment note you give, only to run today’s queue and keep your visit record. Clinic staff can see these details. The waiting room screen shows token numbers only. Data is stored with Supabase. If you turn on alerts, your browser’s notification address is stored to send them. To see, correct or delete your data, ask at reception.</p></main>';
+const privacy=()=>app.innerHTML='<main><h1>Privacy notice</h1><p>This clinic collects your name and mobile number, and any email, age or appointment note you give, only to run today’s queue and keep your visit record. Clinic staff can see these details. The waiting room screen shows token numbers only. Data is stored with Supabase. To see, correct or delete your data, ask at reception.</p></main>';
 h==='privacy'?privacy():h.startsWith('t=')?patient(h.slice(2)):h==='join'?join():h==='display'?tv():staff();
 if(h==='join'||h==='display'||h.startsWith('t='))rpc('public_clinic',{c:CLINIC}).then(c=>{const d=document.createElement('div');d.className='c';d.innerHTML=(c.logo?`<img src="${esc(c.logo)}" alt="" style="max-height:72px">`:'')+`<p>${esc(c.name)}<br>${esc(c.address)}<br>${esc(c.hours)}</p>`;(h==='display'?app.firstElementChild:app).prepend(d)});
 onhashchange=()=>location.reload();
-</script></body></html>
+</script><script>
+if(location.hash.startsWith('#t=')){
+  const t=location.hash.slice(3);
+  const VAPID='BONbNfo8vc1nmT6YCGIYGwMzzRvqM5g0s1UjePE-oN0ot_-Fg78NdCux0oLwzDZr-cWett7iawfzPSSHUTmnZaE';
+  const box=document.createElement('div');box.className='c';
+  box.innerHTML='<p><button class="go">Turn on background alerts</button></p><p role="status"></p>';
+  app.after(box);
+  const btn=box.querySelector('button'),msg=box.lastChild;
+  new MutationObserver(()=>{const a=$('al');if(a)a.parentElement.hidden=true}).observe(app,{childList:true,subtree:true});
+  const subscribe=async()=>{
+    try{
+      if(!('serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window))throw new Error('Not supported here. On iPhone, first use Share > Add to Home Screen and open it from there.');
+      if(await Notification.requestPermission()!=='granted')throw new Error('Notifications are blocked. Allow them in browser settings.');
+      await navigator.serviceWorker.register('sw.js');
+      const reg=await navigator.serviceWorker.ready;
+      const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:VAPID});
+      await rpc('subscribe_push',{t,s:sub.toJSON()});
+      btn.hidden=true;msg.textContent='Background alerts are on. You can close this page.';
+    }catch(x){msg.textContent=x.message}
+  };
+  btn.onclick=subscribe;
+  if(window.Notification&&Notification.permission==='granted')subscribe();
+}
+</script>
+</body></html>
