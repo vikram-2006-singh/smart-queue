@@ -143,6 +143,7 @@
     ::-webkit-scrollbar-thumb { background: rgba(168, 181, 163, 0.7); border-radius: 999px; }
     ::-webkit-scrollbar-thumb:hover { background: var(--forest); }
   </style>
+<style>[data-tab="backend"]{display:none!important}</style>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -2521,6 +2522,7 @@ self.addEventListener('notificationclick', (event) => {
       db.auth.getSession().then(({data})=>{if(data.session){state.auth=true;state.staffEmail=data.session.user.email;state.view=routeFromHash();render()}sync(true)});
       setInterval(sync,5000);
 
+      if(state.dashTab==='backend')state.dashTab='queue';
       // Boot
       state.view = routeFromHash();
       render();
